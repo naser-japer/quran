@@ -1,7 +1,7 @@
 # Quran app revamp — design
 
 Date: 2026-12-16
-Status: draft, waiting for the owner's approval
+Status: design approved 2026-12-16; offline downloads added, awaiting approval
 
 ## Intent and why
 
@@ -32,11 +32,23 @@ Google Play Store**.
 4. **Fully Arabic, right-to-left** interface: reciter names, surah names,
    labels, everything.
 5. **A real Islamic design**, replacing the current basic look.
-6. **Ready for the Play Store** in identity and structure (see below).
+6. **Offline listening**: the user can download surahs to the phone and play
+   them with no internet. Each surah has a download button; each reciter has
+   a "download all" option that shows the total size first. Downloads keep
+   going when the app is in the background, with a progress notification.
+   Downloaded surahs are marked, and can be deleted one at a time or per
+   reciter to free space. When a surah is downloaded, the player uses the
+   file on the phone; otherwise it streams. With no internet and no download,
+   the app says so clearly in Arabic instead of failing silently.
+7. **Ready for the Play Store** in identity and structure (see below).
+
+End goal (owner's words, summarised): a complete app published on Google
+Play, with the whole Quran by the chosen reciters, a beautiful Islamic design,
+playback that continues on the lock screen and outside the app, and working
+without internet.
 
 ## Non-goals (for this round)
 
-- Downloading surahs for offline listening.
 - Quran text (mushaf pages / ayah-by-ayah reading).
 - More than the 6 reciters above (the structure must make adding more easy).
 - Accounts, favourites, bookmarks, or last-position memory beyond the current
@@ -78,9 +90,13 @@ How the surah and reciter data gets into the app:
 - **B. Fetch reciters and surahs from mp3quran's API at startup.** Always
   up to date and could show all 246 reciters, but the app shows nothing when
   offline or if the API changes, and the reciter list would not be curated.
-- **C. Download all audio into the app.** Works fully offline, but the app
-  would be many gigabytes (Al-Baqarah alone is 50–265 MB per reciter). Not
-  possible for the Play Store.
+- **C. Put all audio inside the app.** Measured on 2026-12-16 (all 684 files
+  exist): Maher 0.71 GB, Yasser 1.44 GB, Luhaidan 1.46 GB, Alafasy 1.72 GB,
+  al-Nafis 1.99 GB, al-Salimi 3.39 GB, about 10.7 GB in total. Far beyond
+  Google Play's app size limits and most users' free space. Rejected.
+
+Offline listening is therefore done the way other Quran apps do it:
+download on demand (goal 6), with option A for the data.
 
 Choice: A. It is the most reliable for a store app and matches how the
 current app already works (hard-coded reciter list), just complete and correct.
@@ -92,6 +108,11 @@ current app already works (hard-coded reciter list), just complete and correct.
 - **Audio:** keep `just_audio` (already used) and add `just_audio_background`
   for lock-screen/notification controls and background playback. Remove the
   unused `audioplayers` package.
+- **Downloads:** `background_downloader` package (downloads continue in the
+  background with an Android notification). Files saved in the app's own
+  storage as `<reciter>/<NNN>.mp3`; a download only counts as done after the
+  file is complete, so a cut-off download never plays as a broken surah.
+  Downloaded audio is not auto-saved from streaming (no surprise storage use).
 - **Playlist:** when a surah is tapped, load that reciter's full 114-surah
   playlist and start at the tapped surah, so next/previous and auto-advance to
   the next surah work everywhere, including the lock screen.
@@ -108,8 +129,8 @@ current app already works (hard-coded reciter list), just complete and correct.
   digits (١٢٣).
 - **App identity for the Play Store:** app name "القرآن الكريم"; Android
   application ID changed from `com.example.kran` (rejected by Google Play) to
-  a proper one — proposed `com.naserjaper.quran`, to be confirmed by the owner
-  before release because it cannot change after publishing.
+  a proper one: `com.naserjaper.quran` (confirmed by the owner on
+  2026-12-16). It cannot change after publishing.
 - **Android:** update the old 2023 Android build setup so it builds with
   current Flutter; add the permissions and service `just_audio_background`
   needs (internet, foreground service for media playback, notifications).
