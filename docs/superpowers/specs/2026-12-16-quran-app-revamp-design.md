@@ -1,7 +1,7 @@
 # Quran app revamp — design
 
 Date: 2026-12-16
-Status: design approved 2026-12-16; offline downloads added, awaiting approval
+Status: approved by the owner 2026-12-16
 
 ## Intent and why
 
@@ -98,6 +98,14 @@ How the surah and reciter data gets into the app:
 Offline listening is therefore done the way other Quran apps do it:
 download on demand (goal 6), with option A for the data.
 
+Audio source decision (owner, 2026-12-16): launch with the original
+mp3quran.net files. The owner may later switch to self-hosted 64 kbps Opus
+copies (they listened to a sample and found 64 kbps indistinguishable; 48 kbps
+rejected). That switch ships as a normal app update; keep the audio base URL
+in one place so it is a small change. No "replace old downloads" button and no
+remote config file are wanted. The owner judged that no permission from
+mp3quran.net is needed (the site publishes a public API and states no rules).
+
 Choice: A. It is the most reliable for a store app and matches how the
 current app already works (hard-coded reciter list), just complete and correct.
 
@@ -142,6 +150,16 @@ current app already works (hard-coded reciter list), just complete and correct.
   widget tests for the screens. Visual checks through the web build with
   screenshots. A release APK built in the cloud session so the owner can
   install it on a phone.
+
+## Repository and release
+
+- Code style: the owner's old code carries no weight; rewrite freely for
+  clarity, including features, functions and packages.
+- When done and verified, the new code replaces the old code on the `main`
+  branch on GitHub, and the README is rewritten to describe the app (in
+  Arabic and English).
+- Next step after this build: publishing on Google Play (signing key, store
+  listing, privacy policy) together with the owner.
 
 ## Left to the builder
 
