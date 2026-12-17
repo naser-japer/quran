@@ -23,6 +23,12 @@ void main() {
       expect(searchSurahs('الإسراء').first.number, 17);
     });
 
+    test('ignores hamza on waw and ya, and a leading «سورة»', () {
+      expect(searchSurahs('المومنون').first.number, 23);
+      expect(searchSurahs('المايده').first.number, 5);
+      expect(searchSurahs('سورة البقرة').first.number, 2);
+    });
+
     test('finds by number in Western or Arabic digits', () {
       expect(searchSurahs('18').single.number, 18);
       expect(searchSurahs('١٨').single.number, 18);

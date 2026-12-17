@@ -12,6 +12,11 @@ class FakeEngine implements AudioEngine {
   final _position = StreamController<Duration>.broadcast();
   final _duration = StreamController<Duration?>.broadcast();
   final _errors = StreamController<Object>.broadcast();
+  final _completed = StreamController<void>.broadcast();
+  int setQueueCalls = 0;
+  Duration? lastInitialPosition;
+  Completer<void>? holdNextSetQueue;
+  Object? failNextSetQueueWith;
   @override
   int? currentIndex;
   @override
@@ -29,6 +34,8 @@ class FakeEngine implements AudioEngine {
   Stream<Duration?> get durationStream => _duration.stream;
   @override
   Stream<Object> get errorStream => _errors.stream;
+  @override
+  Stream<void> get completedStream => _completed.stream;
 
   void _setIndex(int i) {
     currentIndex = i;
@@ -36,8 +43,21 @@ class FakeEngine implements AudioEngine {
   }
 
   @override
-  Future<void> setQueue(List<QueueItem> items, {required int initialIndex}) async {
+  Future<void> setQueue(
+    List<QueueItem> items, {
+    required int initialIndex,
+    Duration initialPosition = Duration.zero,
+  }) async {
+    setQueueCalls++;
+    final hold = holdNextSetQueue;
+    final failure = failNextSetQueueWith;
+    holdNextSetQueue = null;
+    failNextSetQueueWith = null;
+    if (hold != null) await hold.future;
+    if (failure != null) throw failure;
     queue = items;
+    lastInitialPosition = initialPosition;
+    position = initialPosition;
     _setIndex(initialIndex);
   }
 
@@ -62,10 +82,12 @@ class FakeEngine implements AudioEngine {
 
   void fail() => _errors.add(Exception('Connection failed'));
   void autoAdvance() => _setIndex(currentIndex! + 1);
+  void complete() => _completed.add(null);
 }
 
 class FakeDownloads extends DownloadStore {
   final saved = <String>{};
+  void changed() => notifyListeners();
   @override
   bool isDownloaded(Reciter r, int s) => saved.contains('${r.slug}/$s');
   @override
@@ -187,6 +209,92 @@ void main() {
     expect(player.playing, isFalse);
     await player.togglePlay();
     await settle();
+    expect(player.playing, isTrue);
+  });
+
+  test('after a playback error, play loads the surah again', () async {
+    await player.playSurah(reciters[0], 2);
+    await settle();
+    engine.fail();
+    await settle();
+    expect(player.playing, isFalse);
+    expect(engine.setQueueCalls, 1);
+    await player.togglePlay();
+    await settle();
+    expect(engine.setQueueCalls, 2);
+    expect(engine.currentIndex, 1);
+    expect(player.playing, isTrue);
+  });
+
+  test('after a playback error, next loads the following surah', () async {
+    await player.playSurah(reciters[0], 2);
+    engine.fail();
+    await settle();
+    await player.next();
+    await settle();
+    expect(engine.setQueueCalls, 2);
+    expect(player.current!.surah.number, 3);
+    expect(player.playing, isTrue);
+  });
+
+  test('a broken downloaded file falls back to streaming without an error', () async {
+    downloads.saved.add('mansour-salimi/3');
+    await player.playSurah(reciters[0], 3);
+    expect(engine.queue[2].uri.scheme, 'file');
+    engine.fail();
+    await settle();
+    expect(engine.queue[2].uri.toString(), 'https://cdn.mp3quran.net/audio/mansour-salimi/r1/003.mp3');
+    expect(engine.currentIndex, 2);
+    expect(player.errorMessage, isNull);
+    expect(player.playing, isTrue);
+  });
+
+  test('a load replaced by a newer one shows no error', () async {
+    engine.holdNextSetQueue = Completer<void>();
+    engine.failNextSetQueueWith = Exception('interrupted');
+    final first = engine.holdNextSetQueue!;
+    final slow = player.playSurah(reciters[0], 2);
+    await player.playSurah(reciters[1], 5);
+    first.complete();
+    await slow;
+    await settle();
+    expect(player.errorMessage, isNull);
+    expect(player.current!.reciter.slug, 'mishary-alafasy');
+  });
+
+  test('deleting a queued download switches that surah to streaming', () async {
+    downloads.saved.addAll({'mansour-salimi/1', 'mansour-salimi/2'});
+    await player.playSurah(reciters[0], 1);
+    await settle();
+    engine.position = const Duration(seconds: 30);
+    downloads.saved.remove('mansour-salimi/2');
+    downloads.changed();
+    await settle();
+    expect(engine.queue[1].uri.scheme, 'https');
+    expect(engine.queue[0].uri.scheme, 'file');
+    expect(engine.currentIndex, 0);
+    expect(engine.lastInitialPosition, const Duration(seconds: 30));
+    expect(engine.isPlaying, isTrue);
+  });
+
+  test('a new download does not interrupt playback', () async {
+    await player.playSurah(reciters[0], 1);
+    downloads.saved.add('mansour-salimi/2');
+    downloads.changed();
+    await settle();
+    expect(engine.setQueueCalls, 1);
+  });
+
+  test('after the last surah ends, play starts it again', () async {
+    await player.playSurah(reciters[0], 114);
+    await settle();
+    engine.complete();
+    await settle();
+    expect(player.playing, isFalse);
+    await player.togglePlay();
+    await settle();
+    expect(engine.setQueueCalls, 2);
+    expect(engine.currentIndex, 113);
     expect(player.playing, isTrue);
   });
 }

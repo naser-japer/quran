@@ -24,9 +24,13 @@ String normalizeArabic(String s) {
   var t = s.trim().replaceAll(RegExp('[\u064B-\u0652\u0670\u0640]'), '');
   t = t
       .replaceAll(RegExp('[أإآٱ]'), 'ا')
+      .replaceAll('ؤ', 'و')
+      .replaceAll('ئ', 'ي')
+      .replaceAll('ء', '')
       .replaceAll('ة', 'ه')
       .replaceAll('ى', 'ي');
   t = t.replaceAll(' ', '');
+  if (t.startsWith('سوره') && t.length > 4) t = t.substring(4);
   if (t.startsWith('ال')) t = t.substring(2);
   return t;
 }

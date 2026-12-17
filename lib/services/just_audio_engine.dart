@@ -46,16 +46,28 @@ class JustAudioEngine implements AudioEngine {
   @override
   Stream<Object> get errorStream => _player.errorStream;
   @override
+  Stream<void> get completedStream =>
+      _player.processingStateStream.where((s) => s == ProcessingState.completed);
+  @override
   int? get currentIndex => _player.currentIndex;
   @override
   Duration get position => _player.position;
 
   @override
-  Future<void> setQueue(List<QueueItem> items, {required int initialIndex}) async {
-    await _player.setAudioSources(
-      items.map(toAudioSource).toList(),
-      initialIndex: initialIndex,
-    );
+  Future<void> setQueue(
+    List<QueueItem> items, {
+    required int initialIndex,
+    Duration initialPosition = Duration.zero,
+  }) async {
+    try {
+      await _player.setAudioSources(
+        items.map(toAudioSource).toList(),
+        initialIndex: initialIndex,
+        initialPosition: initialPosition,
+      );
+    } on PlayerInterruptedException {
+      // A newer queue replaced this one before it finished loading.
+    }
   }
 
   @override

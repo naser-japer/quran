@@ -35,11 +35,15 @@ class BackgroundAudioDownloader implements AudioDownloader {
     await downloader.configure(
       androidConfig: [(Config.runInForeground, Config.always)],
     );
-    downloader.configureNotification(
-      running: const TaskNotification('{displayName}', 'جارٍ تحميل السورة… {progress}'),
-      complete: const TaskNotification('{displayName}', 'اكتمل التحميل'),
-      error: const TaskNotification('{displayName}', 'تعذّر التحميل'),
+    // One combined notification for all downloads, so "download all" doesn't
+    // fill the notification shade with 114 entries.
+    downloader.configureNotificationForGroup(
+      _group,
+      running: const TaskNotification('تحميل القرآن الكريم', 'تم تحميل {numFinished} من {numTotal}'),
+      complete: const TaskNotification('تحميل القرآن الكريم', 'اكتمل تحميل {numFinished} سورة'),
+      error: const TaskNotification('تحميل القرآن الكريم', 'تعذّر تحميل {numFailed} سورة'),
       progressBar: true,
+      groupNotificationId: 'quran-downloads',
     );
     await downloader.trackTasksInGroup(_group);
     await downloader.start();

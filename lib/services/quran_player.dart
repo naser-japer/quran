@@ -38,10 +38,17 @@ abstract interface class AudioEngine {
   Stream<Duration> get positionStream;
   Stream<Duration?> get durationStream;
   Stream<Object> get errorStream;
+
+  /// Fires when the last item in the queue has finished playing.
+  Stream<void> get completedStream;
   int? get currentIndex;
   Duration get position;
 
-  Future<void> setQueue(List<QueueItem> items, {required int initialIndex});
+  Future<void> setQueue(
+    List<QueueItem> items, {
+    required int initialIndex,
+    Duration initialPosition = Duration.zero,
+  });
   Future<void> play();
   Future<void> pause();
   Future<void> seek(Duration position, {int? index});
@@ -91,11 +98,10 @@ class EngineQuranPlayer extends QuranPlayer {
         _duration = value;
         notifyListeners();
       }),
-      engine.errorStream.listen((_) {
-        _errorMessage = offlineMessage;
-        notifyListeners();
-      }),
+      engine.errorStream.listen((_) => _onPlaybackError()),
+      engine.completedStream.listen((_) => _stopAndWaitForReload()),
     ]);
+    downloads.addListener(_onDownloadsChanged);
   }
 
   final AudioEngine engine;
@@ -103,10 +109,19 @@ class EngineQuranPlayer extends QuranPlayer {
   final _subscriptions = <StreamSubscription<Object?>>[];
 
   Reciter? _reciter;
+  List<Uri> _queueUris = const [];
   NowPlaying? _current;
   bool _playing = false;
   Duration? _duration;
   String? _errorMessage;
+
+  /// Set when the engine has stopped (error or end of the queue) and must be
+  /// given the queue again before it can play.
+  bool _needsReload = false;
+
+  /// Increases with every new load, so a slower, older load that fails
+  /// afterwards is recognised as replaced and ignored.
+  int _loadGeneration = 0;
 
   @override
   NowPlaying? get current => _current;
@@ -126,29 +141,88 @@ class EngineQuranPlayer extends QuranPlayer {
     RangeError.checkValueInInterval(surahNumber, 1, 114, 'surahNumber');
     _reciter = reciter;
     _errorMessage = null;
+    _duration = null;
     _current = NowPlaying(reciter, surahs[surahNumber - 1]);
     notifyListeners();
-    final uris = playlistUris(reciter, downloads);
+    await _load(playlistUris(reciter, downloads), index: surahNumber - 1, play: true);
+  }
+
+  Future<void> _load(List<Uri> uris, {required int index, Duration position = Duration.zero, required bool play}) async {
+    final reciter = _reciter!;
+    final generation = ++_loadGeneration;
+    _queueUris = uris;
+    _needsReload = false;
     final items = [
       for (var i = 0; i < 114; i++)
-        QueueItem(
-          id: '${reciter.slug}/${i + 1}',
-          uri: uris[i],
-          title: surahs[i].name,
-          artist: reciter.name,
-        ),
+        QueueItem(id: '${reciter.slug}/${i + 1}', uri: uris[i], title: surahs[i].name, artist: reciter.name),
     ];
     try {
-      await engine.setQueue(items, initialIndex: surahNumber - 1);
-      await engine.play();
+      await engine.setQueue(items, initialIndex: index, initialPosition: position);
+      if (play && generation == _loadGeneration) await engine.play();
     } catch (_) {
+      if (generation != _loadGeneration) return; // replaced by a newer load
       _errorMessage = offlineMessage;
+      _needsReload = true;
       notifyListeners();
     }
   }
 
+  void _onPlaybackError() {
+    final reciter = _reciter;
+    final index = engine.currentIndex;
+    if (reciter != null && index != null && index < _queueUris.length && _queueUris[index].scheme == 'file') {
+      // The saved file is missing or damaged: play this surah from the
+      // internet instead.
+      final uris = [..._queueUris]..[index] = reciter.surahUrl(index + 1);
+      _load(uris, index: index, position: engine.position, play: true);
+      return;
+    }
+    _errorMessage = offlineMessage;
+    _stopAndWaitForReload();
+  }
+
+  void _stopAndWaitForReload() {
+    _needsReload = true;
+    _playing = false;
+    engine.pause();
+    notifyListeners();
+  }
+
+  /// When a saved surah of the playing reciter is deleted, swap it for its
+  /// internet address so the queue never points at a missing file.
+  void _onDownloadsChanged() {
+    final reciter = _reciter;
+    final index = engine.currentIndex;
+    if (reciter == null || index == null || _queueUris.isEmpty) return;
+    var stale = false;
+    for (var i = 0; i < _queueUris.length; i++) {
+      if (_queueUris[i].scheme == 'file' && downloads.localPath(reciter, i + 1) == null) stale = true;
+    }
+    if (!stale) return;
+    final uris = [
+      for (var i = 0; i < _queueUris.length; i++)
+        _queueUris[i].scheme == 'file' && downloads.localPath(reciter, i + 1) == null
+            ? reciter.surahUrl(i + 1)
+            : _queueUris[i],
+    ];
+    _load(uris, index: index, position: engine.position, play: _playing);
+  }
+
+  Future<void> _reloadAt(int surahNumber) async {
+    final reciter = _reciter;
+    if (reciter == null) return;
+    await playSurah(reciter, surahNumber);
+  }
+
   @override
-  Future<void> togglePlay() => _playing ? engine.pause() : engine.play();
+  Future<void> togglePlay() async {
+    if (_needsReload) {
+      final now = _current;
+      if (now != null) await _reloadAt(now.surah.number);
+      return;
+    }
+    await (_playing ? engine.pause() : engine.play());
+  }
 
   @override
   Future<void> seek(Duration position) => engine.seek(position);
@@ -157,6 +231,7 @@ class EngineQuranPlayer extends QuranPlayer {
   Future<void> next() async {
     final index = engine.currentIndex;
     if (index == null || index >= 113) return;
+    if (_needsReload) return _reloadAt(index + 2);
     await engine.seek(Duration.zero, index: index + 1);
   }
 
@@ -165,15 +240,14 @@ class EngineQuranPlayer extends QuranPlayer {
     final index = engine.currentIndex;
     if (index == null) return;
     // Like music players: a few seconds in, "previous" restarts the surah.
-    if (index == 0 || engine.position > const Duration(seconds: 3)) {
-      await engine.seek(Duration.zero, index: index);
-    } else {
-      await engine.seek(Duration.zero, index: index - 1);
-    }
+    final target = index == 0 || engine.position > const Duration(seconds: 3) ? index : index - 1;
+    if (_needsReload) return _reloadAt(target + 1);
+    await engine.seek(Duration.zero, index: target);
   }
 
   @override
   void dispose() {
+    downloads.removeListener(_onDownloadsChanged);
     for (final s in _subscriptions) {
       s.cancel();
     }
