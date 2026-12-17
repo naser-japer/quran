@@ -1,6 +1,6 @@
 {
-    "name": "kran",
-    "short_name": "kran",
+    "name": "القرآن الكريم",
+    "short_name": "القرآن",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
