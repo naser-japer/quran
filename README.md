@@ -4,6 +4,8 @@
 
 تطبيق للاستماع إلى القرآن الكريم كاملاً بأصوات نخبة من القرّاء — عبر الإنترنت أو بدون إنترنت.
 
+### [⬇️ تحميل التطبيق لأندرويد · Download for Android (APK)](https://github.com/naser-japer/quran/releases/latest)
+
 <img src="docs/screenshots/home.png" width="240" alt="الشاشة الرئيسية"> <img src="docs/screenshots/surahs.png" width="240" alt="قائمة السور"> <img src="docs/screenshots/player.png" width="240" alt="المشغّل">
 
 </div>
@@ -44,6 +46,8 @@
 ## English
 
 **Al-Quran Al-Kareem** is a Flutter app for listening to the whole Quran by six well-known reciters, online or offline. The interface is fully Arabic and right-to-left.
+
+**[Download the latest Android APK](https://github.com/naser-japer/quran/releases/latest)**: open the file on your phone and allow installing from unknown sources when asked.
 
 ### Features
 
