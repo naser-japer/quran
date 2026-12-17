@@ -59,3 +59,11 @@ String formatDurationArabic(Duration d) {
   final text = h > 0 ? '$h:${two(m)}:${two(s)}' : '$m:${two(s)}';
   return toArabicDigits(text);
 }
+
+/// 1 → «سورة واحدة», 2 → «سورتان», 3–10 → «٣ سور», 11+ → «١١ سورة».
+String surahCountArabic(int n) => switch (n) {
+      1 => 'سورة واحدة',
+      2 => 'سورتان',
+      >= 3 && <= 10 => '${toArabicDigits(n)} سور',
+      _ => '${toArabicDigits(n)} سورة',
+    };

@@ -46,4 +46,13 @@ void main() {
     expect(formatDurationArabic(const Duration(seconds: 65)), '١:٠٥');
     expect(formatDurationArabic(const Duration(hours: 2, minutes: 3, seconds: 4)), '٢:٠٣:٠٤');
   });
+
+  test('surah counts follow Arabic number agreement', () {
+    expect(surahCountArabic(1), 'سورة واحدة');
+    expect(surahCountArabic(2), 'سورتان');
+    expect(surahCountArabic(3), '٣ سور');
+    expect(surahCountArabic(10), '١٠ سور');
+    expect(surahCountArabic(11), '١١ سورة');
+    expect(surahCountArabic(114), '١١٤ سورة');
+  });
 }
