@@ -10,7 +10,7 @@ void main() {
       ));
 
   testWidgets('a reciter without a photo shows their name inside the frame', (tester) async {
-    final noPhoto = reciters.firstWhere((r) => r.photoAsset == null);
+    const noPhoto = Reciter(slug: 'test', name: 'قارئ جديد', photoAsset: null, approxTotalBytes: 0);
     await pump(tester, noPhoto);
     expect(find.byKey(const Key('photo-fallback')), findsOneWidget);
     expect(find.descendant(of: find.byType(OrnamentalFrame), matching: find.text(noPhoto.name)), findsOneWidget);

@@ -32,8 +32,7 @@ void main() {
   testWidgets('home lists all six reciters, right to left', (tester) async {
     await start(tester);
     for (final r in reciters) {
-      // al-Nafis has no photo yet, so his name also appears inside the frame.
-      expect(find.text(r.name), findsWidgets);
+      expect(find.text(r.name), findsOneWidget);
     }
     final context = tester.element(find.text(reciters.first.name));
     expect(Directionality.of(context), TextDirection.rtl);

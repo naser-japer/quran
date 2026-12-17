@@ -40,6 +40,7 @@ void main() {
         'ahmad-nufais',
       ]);
       expect(reciters.last.name, 'أحمد النفيس');
+      expect(reciters.last.photoAsset, 'assets/reciters/ahmad-nufais.jpg');
     });
 
     test('surah URLs point at the mp3quran CDN with 3-digit numbers', () {

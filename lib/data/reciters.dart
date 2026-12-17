@@ -67,7 +67,7 @@ const List<Reciter> reciters = [
   Reciter(
     slug: 'ahmad-nufais',
     name: 'أحمد النفيس',
-    photoAsset: null,
+    photoAsset: 'assets/reciters/ahmad-nufais.jpg',
     approxTotalBytes: 1990000000,
   ),
 ];
